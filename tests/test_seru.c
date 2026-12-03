@@ -333,7 +333,6 @@ int main(int argc, char *argv[])
     check("child 에 새는 fd 없음 (0 1 2 + ls 자신의 3)", strstr(out, "0\n1\n2\n3\nseru> ") != NULL);
     free(out);
 
-
     printf("[#2] 따옴표\n");
     out = run(d2, "echo \"a   b\"\n", &st);
     check("\"a   b\" → 공백 3칸 유지, 따옴표 제거", strstr(out, "> a   b\n") != NULL);
@@ -350,7 +349,6 @@ int main(int argc, char *argv[])
     out = run(d2, "echo \"oops\nexit 3\n", &st);
     check("닫히지 않은 따옴표 → syntax error, 실행 안 함", strstr(out, "unterminated quote") && !strstr(out, "oops") && WEXITSTATUS(st) == 3);
     free(out);
-
 
     printf("[#3] 리다이렉션 < > >>\n");
     out = run(d2, "echo hi > r1.txt\ncat r1.txt\n", &st);
@@ -374,7 +372,6 @@ int main(int argc, char *argv[])
     out = run(d2, "cat < /nonexist/x\necho after\n", &st);
     check("열기 실패 → 해당 명령만 실패, 셸 생존", strstr(out, "seru_shell: /nonexist/x: No such file or directory") && strstr(out, "after"));
     free(out);
-
 
     printf("[#4] 파이프 |\n");
     out = run(d2, "echo \"b a c\" | tr ' ' '\\n' | sort\n", &st);
@@ -411,7 +408,6 @@ int main(int argc, char *argv[])
     out = finish(&p, &st);
     check("백그라운드 파이프라인은 작업 1개로 관리, Done 1회", !strstr(out, "[2]") && count(out, "Done") == 1);
     free(out);
-
 
     printf("[#5] Ctrl-Z (SIGTSTP) · fg · bg\n");
     p = spawn(d2);

@@ -1,12 +1,12 @@
 #include "shell.h"
 #include "exec.h"
 #include "io.h"
-#include "pipe.h"
 #include "job.h"
+#include "pipe.h"
 
 #include <errno.h>
-#include <signal.h>
 #include <fcntl.h>
+#include <signal.h>
 #include <string.h>
 #include <unistd.h>
 

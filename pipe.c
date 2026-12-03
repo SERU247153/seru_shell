@@ -46,16 +46,16 @@ static void stage(const Stage *s, int in, int out[2])
 
 void pipe_runner(const Cmd *c)
 {
-    pid_t pid[MAX_STAGE];
-    int   fd[2], in = -1, i, k, last = c->n - 1, st = ST_EXIT(1), s;
-
     struct sigaction sa;
+    pid_t            pid[MAX_STAGE];
+    int              fd[2], in = -1, i, k, last = c->n - 1, st = ST_EXIT(1), s;
 
     signal(SIGCHLD, SIG_DFL);
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = on_cont;
     sigemptyset(&sa.sa_mask);
     sigaction(SIGCONT, &sa, NULL);
+
     for (i = 0; i < c->n; i++) {
         if (i < last && pipe(fd) < 0) {
             say(2, "seru_shell: pipe: %s\n", strerror(errno));
