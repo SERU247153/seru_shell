@@ -16,6 +16,14 @@ jobs:
       - run: make
       - run: make test
       - run: make evidence
+      - name: evidence summary
+        run: |
+          cat evidence/0_env.txt
+          cat evidence/1_sha256.txt
+          cat evidence/4_inode.txt
+          grep -m1 -o 'st_ino=[0-9]*' evidence/5_strace.log
+          tail -1 evidence/3_test.log
+          cat evidence/5_output.txt
       - uses: actions/upload-artifact@v5
         with:
           name: evidence-${{ github.sha }}
