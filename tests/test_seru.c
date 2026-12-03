@@ -282,6 +282,24 @@ int main(int argc, char *argv[])
     check("child 에 새는 fd 없음 (0 1 2 + ls 자신의 3)", strstr(out, "0\n1\n2\n3\nseru> ") != NULL);
     free(out);
 
+
+    printf("[#2] 따옴표\n");
+    out = run(d2, "echo \"a   b\"\n", &st);
+    check("\"a   b\" → 공백 3칸 유지, 따옴표 제거", strstr(out, "> a   b\n") != NULL);
+    free(out);
+    out = run(d2, "echo 'x \"y\" z'\n", &st);
+    check("작은따옴표 안의 큰따옴표는 글자", strstr(out, "> x \"y\" z\n") != NULL);
+    free(out);
+    out = run(d2, "echo a\"b c\"d\n", &st);
+    check("단어 중간의 따옴표: a\"b c\"d → ab cd", strstr(out, "> ab cd\n") != NULL);
+    free(out);
+    out = run(d2, "echo \"&\"\n", &st);
+    check("따옴표 안의 & 는 백그라운드 아님", strstr(out, "> &\n") && !strstr(out, "[1]"));
+    free(out);
+    out = run(d2, "echo \"oops\nexit 3\n", &st);
+    check("닫히지 않은 따옴표 → syntax error, 실행 안 함", strstr(out, "unterminated quote") && !strstr(out, "oops") && WEXITSTATUS(st) == 3);
+    free(out);
+
     printf("\n%d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;
 }

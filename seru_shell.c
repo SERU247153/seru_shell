@@ -27,29 +27,60 @@ static void set_signals(void)
     sigaction(SIGQUIT, &sa, NULL);
 }
 
+static char OP_BG[] = "&";
+
 static int split(char *line, char *com[], int *bg)
 {
-    char  *save, *t, *last;
-    int    n = 0;
-    size_t len;
+    char *r = line, *w = line;
+    char  q, c;
+    int   n = 0, i;
 
-    t = strtok_r(line, " \t", &save);
-    for (; t != NULL; t = strtok_r(NULL, " \t", &save)) {
+    *bg = 0;
+    for (;;) {
+        while (*r == ' ' || *r == '\t')
+            r++;
+        if (*r == '\0')
+            break;
         if (n == MAX_COM - 1) {
             say(2, "seru_shell: too many arguments\n");
             return -1;
         }
-        com[n++] = t;
+        if (*r == '&') {
+            com[n++] = OP_BG;
+            r++;
+            continue;
+        }
+        com[n++] = w;
+        q = 0;
+        while (*r != '\0' && (q != 0 || strchr(" \t&", *r) == NULL)) {
+            if (q == 0 && (*r == '"' || *r == '\''))
+                q = *r;
+            else if (*r == q)
+                q = 0;
+            else
+                *w++ = *r;
+            r++;
+        }
+        if (q != 0) {
+            say(2, "seru_shell: syntax error: unterminated quote\n");
+            return -1;
+        }
+        c = *r;
+        *w++ = '\0';
+        if (c == '\0')
+            break;
+        r++;
+        if (c == '&')
+            com[n++] = OP_BG;
     }
-    *bg = 0;
-    if (n > 0) {
-        last = com[n - 1];
-        len = strlen(last);
-        if (last[len - 1] == '&') {
-            *bg = 1;
-            last[len - 1] = '\0';
-            if (len == 1)
-                n--;
+    if (n > 0 && com[n - 1] == OP_BG) {
+        *bg = 1;
+        n--;
+    }
+    for (i = 0; i < n; i++) {
+        if (com[i] == OP_BG) {
+            say(2, "seru_shell: syntax error near '&'\n");
+            return -1;
         }
     }
     com[n] = NULL;
@@ -91,7 +122,11 @@ int main(void)
         }
 
         n = split(line, com, &bg);
-        if (n <= 0 || builtin_run(n, com, &st))
+        if (n < 0) {
+            st = ST_EXIT(2);
+            continue;
+        }
+        if (n == 0 || builtin_run(n, com, &st))
             continue;
 
         path = path_find(com);
