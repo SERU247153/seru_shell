@@ -1,0 +1,22 @@
+name: build-test-trace
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  rhel9:
+    runs-on: ubuntu-latest
+    container:
+      image: registry.access.redhat.com/ubi9/ubi
+      options: --cap-add=SYS_PTRACE
+    steps:
+      - uses: actions/checkout@v4
+      - run: dnf -y install gcc make strace procps-ng hostname
+      - run: make
+      - run: make test
+      - run: make evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidence-${{ github.sha }}
+          path: evidence/

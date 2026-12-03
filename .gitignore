@@ -1,0 +1,4 @@
+*.o
+seru_shell
+tests/test_seru
+evidence/
