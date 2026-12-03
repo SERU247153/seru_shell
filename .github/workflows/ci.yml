@@ -21,7 +21,7 @@ jobs:
           cat evidence/0_env.txt
           cat evidence/1_sha256.txt
           cat evidence/4_inode.txt
-          grep -m1 -o 'st_ino=[0-9]*' evidence/5_strace.log
+          grep -m1 'myshell", {' evidence/5_strace.log | grep -o 'st_ino=[0-9]*'
           tail -1 evidence/3_test.log
           cat evidence/5_output.txt
       - uses: actions/upload-artifact@v5
