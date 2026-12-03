@@ -3,20 +3,42 @@
 #include "io.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <string.h>
 #include <unistd.h>
 
-void exec_child(char *argv[], const char *path)
+static int redirect(const char *file, int flags, int target)
+{
+    int fd = open(file, flags, 0644);
+
+    if (fd < 0) {
+        say(2, "seru_shell: %s: %s\n", file, strerror(errno));
+        return -1;
+    }
+    if (fd != target) {
+        dup2(fd, target);
+        close(fd);
+    }
+    return 0;
+}
+
+void exec_child(char *argv[], const char *path, const Redir *rd)
 {
     int e;
 
+    if (rd->in != NULL && redirect(rd->in, O_RDONLY, 0) < 0)
+        _exit(1);
+    if (rd->out != NULL
+        && redirect(rd->out, O_WRONLY | O_CREAT
+                    | (rd->append ? O_APPEND : O_TRUNC), 1) < 0)
+        _exit(1);
     execv(path, argv);
     e = errno;
     say(2, "%s: %s\n", path, strerror(e));
     _exit(e == ENOENT ? 127 : 126);
 }
 
-int exec_fg(char *argv[], const char *path)
+int exec_fg(char *argv[], const char *path, const Redir *rd)
 {
     pid_t pid;
     int   st = 0;
@@ -27,7 +49,7 @@ int exec_fg(char *argv[], const char *path)
         return ST_EXIT(1);
     }
     if (pid == 0)
-        exec_child(argv, path);
+        exec_child(argv, path, rd);
 
     while (waitpid(pid, &st, 0) < 0) {
         if (errno != EINTR) {

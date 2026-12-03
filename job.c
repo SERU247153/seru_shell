@@ -66,7 +66,8 @@ static int take_slot(void)
     return 0;
 }
 
-static void bg_child(char *argv[], const char *path, sigset_t *old)
+static void bg_child(char *argv[], const char *path, const Redir *rd,
+                     sigset_t *old)
 {
     int fd;
 
@@ -78,10 +79,10 @@ static void bg_child(char *argv[], const char *path, sigset_t *old)
         dup2(fd, 0);
         close(fd);
     }
-    exec_child(argv, path);
+    exec_child(argv, path, rd);
 }
 
-int job_bg(char *argv[], const char *path)
+int job_bg(char *argv[], const char *path, const Redir *rd)
 {
     sigset_t blk, old;
     pid_t    pid;
@@ -101,7 +102,7 @@ int job_bg(char *argv[], const char *path)
 
     pid = fork();
     if (pid == 0)
-        bg_child(argv, path, &old);
+        bg_child(argv, path, rd, &old);
     if (pid > 0) {
         pid_of[i] = pid;
         strncpy(name_of[i], argv[0], sizeof name_of[i] - 1);
