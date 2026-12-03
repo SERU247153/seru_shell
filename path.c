@@ -94,7 +94,7 @@ static void load(void)
     if (v != NULL)
         split(v);
     if (pathPtr[0] == NULL) {
-        say(2, "myshell: no PATH in %s, using %s\n", CONF_FILE, DEF_PATH);
+        say(2, "seru_shell: no PATH in %s, using %s\n", CONF_FILE, DEF_PATH);
         strcpy(conf, DEF_PATH);
         split(conf);
     }
@@ -121,7 +121,7 @@ static void refresh(void)
         && st.st_mtim.tv_sec == seen.st_mtim.tv_sec
         && st.st_mtim.tv_nsec == seen.st_mtim.tv_nsec)
         return;
-    say(2, "myshell: %s changed, PATH reloaded\n", CONF_FILE);
+    say(2, "seru_shell: %s changed, PATH reloaded\n", CONF_FILE);
     load();
 }
 

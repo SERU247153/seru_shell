@@ -36,7 +36,7 @@ static int split(char *line, char *com[], int *bg)
     t = strtok_r(line, " \t", &save);
     for (; t != NULL; t = strtok_r(NULL, " \t", &save)) {
         if (n == MAX_COM - 1) {
-            say(2, "myshell: too many arguments\n");
+            say(2, "seru_shell: too many arguments\n");
             return -1;
         }
         com[n++] = t;
@@ -58,7 +58,7 @@ static int split(char *line, char *com[], int *bg)
 
 static void prompt(void)
 {
-    say(1, "myshell> ");
+    say(1, "seru> ");
 }
 
 int main(void)
@@ -85,7 +85,7 @@ int main(void)
             continue;
         }
         if (r == IN_LONG) {
-            say(2, "myshell: line too long\n");
+            say(2, "seru_shell: line too long\n");
             st = ST_EXIT(1);
             continue;
         }
