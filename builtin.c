@@ -43,6 +43,16 @@ static const struct {
     { "cd",   bi_cd   }, { "jobs", bi_jobs },
 };
 
+int builtin_is(const char *name)
+{
+    size_t i;
+
+    for (i = 0; i < sizeof table / sizeof table[0]; i++)
+        if (strcmp(name, table[i].name) == 0)
+            return 1;
+    return 0;
+}
+
 int builtin_run(int argc, char *argv[], int *st)
 {
     size_t i;

@@ -13,6 +13,12 @@
 
 #define ST_EXIT(c)  (((c) & 0xff) << 8)
 
+typedef struct {
+    char *in;
+    char *out;
+    int   append;
+} Redir;
+
 extern volatile sig_atomic_t g_intr;
 extern int g_exit;
 
