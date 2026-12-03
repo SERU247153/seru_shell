@@ -2,7 +2,6 @@
 
 `.myshell`의 PATH를 순차 탐색해 `access(2)`로 명령을 찾고 `fork → execv → waitpid`로 실행하는 미니 셸.
 따옴표, 리다이렉션(`<` `>` `>>`), 파이프(`|`), 백그라운드(`&`)와 Ctrl-Z·`fg`·`bg`를 지원한다.
-시스템 프로그래밍 과제 (한밭대학교 정보통신공학과, 2026).
 
 ## 빌드와 실행
 
@@ -56,15 +55,7 @@ seru> bg
 
 테스트: 22종 → 52종.
 
-### 알려진 한계
+### Notice.
 - 작업별 프로세스 그룹(`setpgid`)·터미널 제어(`tcsetpgrp`)를 쓰지 않는다. `&`로 시작한 작업은 `fg` 후에도 Ctrl-C·Ctrl-Z를 무시하고, Ctrl-Z 후 `bg`로 돌린 작업은 다음 Ctrl-C에 함께 끝날 수 있다.
 - 변수 확장(`$HOME`), `~`, 히스토리, `&&`·`;`는 지원하지 않는다.
 - 파이프라인 안의 내장 명령은 PATH에서 찾는다 (`cd | cat` → Command not found).
-
-## CI
-
-`push`마다 GitHub Actions가 RHEL 9 호환 UBI 9 컨테이너에서 빌드·테스트·`make evidence`를 실행하고, 결과를 artifact `evidence-<커밋>`으로 보관한다.
-
-## AI 활용 고지
-
-생성형 AI(Anthropic Claude)가 코드, 테스트, 그림, 보고서 초안 작성에 사용되었다. 요구사항 해석과 설계 결정(확장 범위, access 고정 코드 유지, 캐시 제거 등)은 작성자가 정하고 검토하였다.
