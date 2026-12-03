@@ -1,145 +1,98 @@
 #include "shell.h"
-#include "path.h"
-#include "io.h"
 
-#include <errno.h>
-#include <fcntl.h>
-#include <limits.h>
-#include <stdio.h>
-#include <string.h>
-#include <unistd.h>
-#include <sys/stat.h>
-
-#define MAX_PATH  16
-#define DEF_PATH  "/bin:/usr/bin:/usr/local/bin"
-
-static char        conf_path[PATH_MAX];
-static struct stat seen;
-static char        conf[1024];
-static char       *pathPtr[MAX_PATH];
-
-static char        path_com[sizeof conf + MAX_LINE];
-
-static char *trim(char *s)
-{
-    char *e;
-
-    s += strspn(s, " \t");
-    e = s + strlen(s);
-    while (e > s && strchr(" \t\r", e[-1]))
-        *--e = '\0';
-    while (e > s + 1 && e[-1] == '/')
-        *--e = '\0';
-    return s;
-}
-
-static void clear_paths(void)
-{
-    int i;
-
-    for (i = 0; i < MAX_PATH; i++)
-        pathPtr[i] = NULL;
-}
-
-static void split(char *v)
-{
-    char *save, *d;
-    int   n = 0;
-
-    clear_paths();
-    d = strtok_r(v, ":", &save);
-    for (; d != NULL; d = strtok_r(NULL, ":", &save)) {
-        d = trim(d);
-        if (*d != '\0' && n < MAX_PATH)
-            pathPtr[n++] = d;
-    }
-}
-
-static char *find_path(char *text)
-{
-    char *save, *ln, *p;
-
-    ln = strtok_r(text, "\n", &save);
-    for (; ln != NULL; ln = strtok_r(NULL, "\n", &save)) {
-        p = ln + strspn(ln, " \t");
-        if (strncmp(p, "PATH", 4) != 0)
-            continue;
-        p += 4 + strspn(p + 4, " \t");
-        if (*p == '=')
-            return p + 1;
-    }
-    return NULL;
-}
-
-static void load(void)
-{
-    char   *v = NULL;
-    ssize_t n = -1;
-    int     fd;
-
-    memset(&seen, 0, sizeof seen);
-    clear_paths();
-    fd = open(conf_path, O_RDONLY);
-    if (fd >= 0) {
-        fstat(fd, &seen);
-        do
-            n = read(fd, conf, sizeof conf - 1);
-        while (n < 0 && errno == EINTR);
-        close(fd);
-    }
-    if (n > 0) {
-        conf[n] = '\0';
-        v = find_path(conf);
-    }
-    if (v != NULL)
-        split(v);
-    if (pathPtr[0] == NULL) {
-        say(2, "seru_shell: no PATH in %s, using %s\n", CONF_FILE, DEF_PATH);
-        strcpy(conf, DEF_PATH);
-        split(conf);
-    }
-}
+static char conf_path[512];
+static char conf[512];
+static char last[512];
 
 void path_init(void)
 {
-    char cwd[PATH_MAX - sizeof CONF_FILE - 1];
+    char cwd[256];
 
-    if (getcwd(cwd, sizeof cwd) == NULL)
+    if (getcwd(cwd, sizeof(cwd)) == NULL)
         strcpy(cwd, ".");
-    snprintf(conf_path, sizeof conf_path, "%s/%s", cwd, CONF_FILE);
-    load();
+    snprintf(conf_path, sizeof(conf_path), "%s/%s", cwd, CONF_FILE);
 }
 
-void path_refresh(void)
+static char *trim(char *s)
 {
-    struct stat st;
+    int len;
 
-    if (stat(conf_path, &st) != 0)
-        return;
-    if (st.st_ino == seen.st_ino
-        && st.st_size == seen.st_size
-        && st.st_mtim.tv_sec == seen.st_mtim.tv_sec
-        && st.st_mtim.tv_nsec == seen.st_mtim.tv_nsec)
-        return;
-    say(2, "seru_shell: %s changed, PATH reloaded\n", CONF_FILE);
-    load();
+    while (*s == ' ' || *s == '\t')
+        s++;
+    len = strlen(s);
+    while (len > 0 && (s[len - 1] == ' ' || s[len - 1] == '\t'))
+        s[--len] = '\0';
+    while (len > 1 && s[len - 1] == '/')
+        s[--len] = '\0';
+    return s;
 }
 
-const char *path_find(char *com[])
+int load_path(char *pathPtr[])
 {
-    int i, found;
+    FILE *fp;
+    char  buf[512];
+    char *p, *dir;
+    int   n, found = 0;
 
-    if (strchr(com[0], '/') != NULL)
-        return com[0];
-    path_refresh();
+    fp = fopen(conf_path, "r");
+    if (fp != NULL) {
+        while (fgets(buf, sizeof(buf), fp) != NULL) {
+            p = buf;
+            while (*p == ' ' || *p == '\t')
+                p++;
+            if (strncmp(p, "PATH", 4) != 0)
+                continue;
+            p += 4;
+            while (*p == ' ' || *p == '\t')
+                p++;
+            if (*p != '=')
+                continue;
+            p++;
+            p[strcspn(p, "\r\n")] = '\0';
+            strcpy(conf, p);
+            found = 1;
+            break;
+        }
+        fclose(fp);
+    }
+    if (!found)
+        strcpy(conf, DEF_PATH);
 
-    found = 0;
+    if (strcmp(conf, last) != 0) {
+        if (!found)
+            fprintf(stderr, "seru_shell: no PATH in %s, using %s\n", CONF_FILE, DEF_PATH);
+        else if (last[0] != '\0')
+            fprintf(stderr, "seru_shell: %s changed, PATH reloaded\n", CONF_FILE);
+        strcpy(last, conf);
+    }
+
+    for (n = 0; n < MAX_PATH; n++)
+        pathPtr[n] = NULL;
+    n = 0;
+    dir = strtok(conf, ":");
+    while (dir != NULL && n < MAX_PATH) {
+        dir = trim(dir);
+        if (*dir != '\0')
+            pathPtr[n++] = dir;
+        dir = strtok(NULL, ":");
+    }
+    return n;
+}
+
+int find_command(char *pathPtr[], char *name, char *path_com)
+{
+    int i, found = 0;
+
+    if (strchr(name, '/') != NULL) {
+        strcpy(path_com, name);
+        return 1;
+    }
     for (i = 0; i < MAX_PATH && pathPtr[i] != NULL; i++) {
-        sprintf(path_com, "%s/%s", pathPtr[i], com[0]);
+        sprintf(path_com, "%s/%s", pathPtr[i], name);
         if (access(path_com, F_OK) == 0) {
             found = 1;
             break;
         }
     }
-    return found ? path_com : NULL;
+    return found;
 }

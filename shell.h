@@ -3,37 +3,47 @@
 
 #define _POSIX_C_SOURCE 200809L
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <errno.h>
+#include <fcntl.h>
 #include <signal.h>
+#include <semaphore.h>
+#include <sys/types.h>
 #include <sys/wait.h>
 
 #define MAX_LINE   256
 #define MAX_COM    32
-#define JOB_SLOTS  4
-#define MAX_STAGE  8
+#define MAX_PATH   10
+#define MAX_CMD    8
+#define MAX_JOB    4
 #define CONF_FILE  ".myshell"
-
-#define ST_EXIT(c)  (((c) & 0xff) << 8)
+#define DEF_PATH   "/bin:/usr/bin:/usr/local/bin"
 
 typedef struct {
-    char *in;
-    char *out;
+    char *argv[MAX_COM];
+    int   argc;
+    char *in_file;
+    char *out_file;
     int   append;
-} Redir;
+    char  path[768];
+} Command;
 
-typedef struct {
-    char **argv;
-    int    argc;
-    Redir  rd;
-} Stage;
+void path_init(void);
+int  load_path(char *pathPtr[]);
+int  find_command(char *pathPtr[], char *name, char *path_com);
 
-typedef struct {
-    Stage       st[MAX_STAGE];
-    int         n;
-    int         bg;
-    const char *path;
-} Cmd;
+int  tokenize(char *line, char *words[], int is_op[]);
+int  make_commands(char *words[], int is_op[], int n, Command cmds[], int *bg);
 
-extern volatile sig_atomic_t g_intr;
-extern int g_exit;
+int  run_commands(Command cmds[], int ncmd, int bg);
+
+void job_init(void);
+int  job_wait_slot(void);
+void job_add(pid_t pids[], int npid, char *name);
+void job_check(void);
+void job_list(void);
 
 #endif

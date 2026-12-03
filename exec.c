@@ -1,89 +1,110 @@
 #include "shell.h"
-#include "exec.h"
-#include "io.h"
-#include "job.h"
-#include "pipe.h"
 
-#include <errno.h>
-#include <fcntl.h>
-#include <signal.h>
-#include <string.h>
-#include <unistd.h>
-
-static int redirect(const char *file, int flags, int target)
+static void redirect(Command *c)
 {
-    int fd = open(file, flags, 0644);
+    char msg[300];
+    int  fd;
 
-    if (fd < 0) {
-        say(2, "seru_shell: %s: %s\n", file, strerror(errno));
-        return -1;
-    }
-    if (fd != target) {
-        dup2(fd, target);
+    if (c->in_file != NULL) {
+        fd = open(c->in_file, O_RDONLY);
+        if (fd < 0) {
+            snprintf(msg, sizeof(msg), "seru_shell: %s", c->in_file);
+            perror(msg);
+            _exit(1);
+        }
+        dup2(fd, 0);
         close(fd);
     }
-    return 0;
-}
-
-void exec_child(char *argv[], const char *path, const Redir *rd)
-{
-    int e;
-
-    if (rd->in != NULL && redirect(rd->in, O_RDONLY, 0) < 0)
-        _exit(1);
-    if (rd->out != NULL
-        && redirect(rd->out, O_WRONLY | O_CREAT
-                    | (rd->append ? O_APPEND : O_TRUNC), 1) < 0)
-        _exit(1);
-    execv(path, argv);
-    e = errno;
-    say(2, "%s: %s\n", path, strerror(e));
-    _exit(e == ENOENT ? 127 : 126);
-}
-
-void run_child(const Cmd *c)
-{
-    if (c->n == 1)
-        exec_child(c->st[0].argv, c->path, &c->st[0].rd);
-    pipe_runner(c);
-}
-
-int wait_fg(pid_t pid, const char *name)
-{
-    int st = 0;
-
-    for (;;) {
-        if (waitpid(pid, &st, WUNTRACED) < 0) {
-            if (errno == EINTR)
-                continue;
-            say(2, "seru_shell: waitpid: %s\n", strerror(errno));
-            return ST_EXIT(1);
+    if (c->out_file != NULL) {
+        if (c->append)
+            fd = open(c->out_file, O_WRONLY | O_CREAT | O_APPEND, 0644);
+        else
+            fd = open(c->out_file, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (fd < 0) {
+            snprintf(msg, sizeof(msg), "seru_shell: %s", c->out_file);
+            perror(msg);
+            _exit(1);
         }
-        if (!WIFSTOPPED(st))
-            break;
-        if (job_stop(pid, name) == 0)
-            return ST_EXIT(128 + WSTOPSIG(st));
-        kill(pid, SIGCONT);
+        dup2(fd, 1);
+        close(fd);
     }
-    if (WIFSIGNALED(st) && WTERMSIG(st) != SIGINT)
-        say(2, "%s\n", strsignal(WTERMSIG(st)));
-    else if (WIFSIGNALED(st))
-        say(1, "\n");
-    return st;
 }
 
-int exec_fg(const Cmd *c)
+int run_commands(Command cmds[], int ncmd, int bg)
 {
-    pid_t pid;
+    int   pipes[MAX_CMD][2];
+    pid_t pids[MAX_CMD];
+    int   i, j, e, fd, status = 0, code = 0;
 
-    pid = fork();
-    if (pid < 0) {
-        say(2, "seru_shell: fork: %s\n", strerror(errno));
-        return ST_EXIT(1);
+    for (i = 0; i < ncmd - 1; i++) {
+        if (pipe(pipes[i]) < 0) {
+            perror("seru_shell: pipe");
+            for (j = 0; j < i; j++) {
+                close(pipes[j][0]);
+                close(pipes[j][1]);
+            }
+            return 1;
+        }
     }
-    if (pid == 0) {
-        signal(SIGTSTP, SIG_DFL);
-        run_child(c);
+
+    for (i = 0; i < ncmd; i++) {
+        pids[i] = fork();
+        if (pids[i] < 0) {
+            perror("seru_shell: fork");
+            break;
+        }
+        if (pids[i] == 0) {
+            if (bg) {
+                signal(SIGINT, SIG_IGN);
+                signal(SIGQUIT, SIG_IGN);
+                if (i == 0) {
+                    fd = open("/dev/null", O_RDONLY);
+                    dup2(fd, 0);
+                    close(fd);
+                }
+            }
+            if (i > 0)
+                dup2(pipes[i - 1][0], 0);
+            if (i < ncmd - 1)
+                dup2(pipes[i][1], 1);
+            for (j = 0; j < ncmd - 1; j++) {
+                close(pipes[j][0]);
+                close(pipes[j][1]);
+            }
+            redirect(&cmds[i]);
+            execv(cmds[i].path, cmds[i].argv);
+            e = errno;
+            perror(cmds[i].path);
+            _exit(e == ENOENT ? 127 : 126);
+        }
     }
-    return wait_fg(pid, c->st[0].argv[0]);
+
+    for (j = 0; j < ncmd - 1; j++) {
+        close(pipes[j][0]);
+        close(pipes[j][1]);
+    }
+    ncmd = i;
+
+    if (bg) {
+        job_add(pids, ncmd, cmds[0].argv[0]);
+        return 0;
+    }
+
+    for (i = 0; i < ncmd; i++) {
+        while (waitpid(pids[i], &status, 0) < 0 && errno == EINTR)
+            ;
+        if (i == ncmd - 1) {
+            if (WIFEXITED(status))
+                code = WEXITSTATUS(status);
+            else if (WIFSIGNALED(status))
+                code = 128 + WTERMSIG(status);
+        }
+    }
+    if (ncmd > 0 && WIFSIGNALED(status)) {
+        if (WTERMSIG(status) == SIGINT)
+            printf("\n");
+        else
+            fprintf(stderr, "%s\n", strsignal(WTERMSIG(status)));
+    }
+    return code;
 }

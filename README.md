@@ -1,12 +1,12 @@
 # seru_shell
 
 `.myshell`의 PATH를 순차 탐색해 `access(2)`로 명령을 찾고 `fork → execv → waitpid`로 실행하는 미니 셸.
-따옴표, 리다이렉션(`<` `>` `>>`), 파이프(`|`), 백그라운드(`&`)와 Ctrl-Z·`fg`·`bg`를 지원한다.
+따옴표, 리다이렉션(`<` `>` `>>`), 파이프(`|`), 백그라운드(`&`, 세마포어로 최대 4개)를 지원하고 Ctrl-Z는 무시한다.
 
 ## 빌드와 실행
 
 ```bash
-make            # gcc -std=c99 -O2 -Wall -Wextra -Wpedantic -Werror
+make            # gcc -std=c99 -O2 -Wall -Wextra -Werror
 make test       # 자동 테스트
 ./seru_shell
 make evidence   # 실행 환경·해시·strace 기록을 evidence/에 생성
@@ -18,13 +18,12 @@ make evidence   # 실행 환경·해시·strace 기록을 evidence/에 생성
 
 | 파일 | 역할 | 시스템콜 |
 |---|---|---|
-| `seru_shell.c` | 입력 루프, 토큰 분리(따옴표·연산자), 파이프라인 단계 분할 | `sigaction` |
-| `path.c` | `.myshell` 적재·재적재, PATH 탐색 | `getcwd open fstat read close stat access` |
-| `exec.c` | 포그라운드 실행, 리다이렉션, 정지 감지 | `fork open dup2 execv waitpid(WUNTRACED) _exit` |
-| `pipe.c` | 파이프라인 runner | `pipe fork dup2 close waitpid kill` |
-| `builtin.c` | `exit` `quit` `cd` `jobs` `fg` `bg` | `chdir` |
-| `job.c` | 작업 표 (세마포어 슬롯 4개), 백그라운드·정지 작업 | `sigprocmask fork waitpid kill` |
-| `io.c` | 버퍼 없는 입출력 | `read write` |
+| `seru_shell.c` | 입력 루프(`printf`·`fgets`), 내장 명령 `exit` `quit` `cd` `jobs` | `sigaction chdir` |
+| `path.c` | 명령마다 `.myshell` 읽기, PATH 탐색 (슬라이드 4 코드 + `break`) | `getcwd open read close access` |
+| `parse.c` | 한 줄 → 단어(따옴표 처리) → 명령 단위(`\|` `<` `>` `>>` `&`) | — |
+| `exec.c` | `fork → execv → waitpid`, 파이프, 리다이렉션 | `pipe fork dup2 open close execve wait4` |
+| `job.c` | 백그라운드 작업 표, 세마포어(빈 자리 4개) | `waitpid(WNOHANG)` + `sem_*` |
+| `shell.h` | 상수와 `Command` 구조체 | — |
 
 ## 사용 예
 
@@ -32,11 +31,11 @@ make evidence   # 실행 환경·해시·strace 기록을 evidence/에 생성
 seru> echo "a   b" > out.txt
 seru> sort < out.txt | tr a-z A-Z
 A   B
-seru> sleep 30
-^Z
-[1]  Stopped	sleep
-seru> bg
-[1]  sleep &
+seru> sleep 30 &
+[1] 4321
+seru> jobs
+[1]  Running	sleep (pid 4321)
+slots: 3/4 free
 ```
 
 ## 개선 이력 (v1.0 → v1.1)
@@ -55,7 +54,17 @@ seru> bg
 
 테스트: 22종 → 52종.
 
+### v1.2 — 학부 과정 수준으로 다시 작성
+
+v1.1의 기능 중 과제와 강의 범위(Ch.2·4·5·6·9)로 설명할 수 있는 것만 남기고 코드를 단순하게 다시 썼다. 테스트 48종.
+
+- 입출력은 슬라이드대로 `printf`·`fgets` (fork 전 출력 중복은 `setbuf(stdout, NULL)`로 방지)
+- `.myshell`은 설계서 6번대로 명령마다 다시 읽는다 (변경 감지 서명 제거)
+- 파이프는 셸이 단계마다 `pipe → fork → dup2` 후 전부 `waitpid` (runner 프로세스 제거)
+- 백그라운드 회수는 SIGCHLD 핸들러 대신 프롬프트 직전 `waitpid(-1, WNOHANG)`
+- Ctrl-Z는 셸과 자식 모두 무시 (`fg`·`bg` 제거)
+
 ### Notice.
-- 작업별 프로세스 그룹(`setpgid`)·터미널 제어(`tcsetpgrp`)를 쓰지 않는다. `&`로 시작한 작업은 `fg` 후에도 Ctrl-C·Ctrl-Z를 무시하고, Ctrl-Z 후 `bg`로 돌린 작업은 다음 Ctrl-C에 함께 끝날 수 있다.
-- 변수 확장(`$HOME`), `~`, 히스토리, `&&`·`;`는 지원하지 않는다.
+- 끝난 백그라운드 작업은 다음 프롬프트 직전에 회수·보고된다 (그 전까지는 잠시 좀비로 남는다).
+- Ctrl-Z(작업 정지)·`fg`·`bg`, 변수 확장(`$HOME`), `~`, 히스토리, `&&`·`;`는 지원하지 않는다.
 - 파이프라인 안의 내장 명령은 PATH에서 찾는다 (`cd | cat` → Command not found).

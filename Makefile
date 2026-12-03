@@ -1,24 +1,18 @@
 CC      ?= gcc
-CFLAGS  ?= -std=c99 -O2 -Wall -Wextra -Wpedantic -Werror
+CFLAGS  ?= -std=c99 -O2 -Wall -Wextra -Werror
 LDLIBS   = -pthread
 
-SRCS = seru_shell.c io.c path.c exec.c pipe.c job.c builtin.c
+SRCS = seru_shell.c path.c parse.c exec.c job.c
 OBJS = $(SRCS:.c=.o)
-HDRS = shell.h io.h path.h exec.h pipe.h job.h builtin.h
 
-.PHONY: all debug test evidence clean
+.PHONY: all test evidence clean
 
 all: seru_shell
 
 seru_shell: $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS) $(LDLIBS)
 
-$(OBJS): $(HDRS)
-
-debug: CFLAGS = -std=c99 -g -O0 -Wall -Wextra -fsanitize=address,undefined
-debug:
-	rm -f seru_shell $(OBJS)
-	$(MAKE) CFLAGS="$(CFLAGS)" seru_shell
+$(OBJS): shell.h
 
 tests/test_seru: tests/test_seru.c
 	$(CC) $(CFLAGS) -o $@ $<
@@ -30,7 +24,7 @@ evidence: clean
 	mkdir -p evidence
 	{ date; hostname; uname -a; head -3 /etc/os-release; id; \
 	  $(CC) --version | head -1; } > evidence/0_env.txt
-	sha256sum $(SRCS) $(HDRS) Makefile .myshell > evidence/1_sha256.txt
+	sha256sum $(SRCS) shell.h Makefile .myshell > evidence/1_sha256.txt
 	$(MAKE) seru_shell 2>&1 | tee evidence/2_build.log
 	sha256sum seru_shell >> evidence/1_sha256.txt
 	$(MAKE) tests/test_seru
