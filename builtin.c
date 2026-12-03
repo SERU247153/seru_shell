@@ -35,12 +35,23 @@ static int bi_jobs(int argc, char *argv[])
     return 0;
 }
 
+static int bi_fg(int argc, char *argv[])
+{
+    return job_fg(argc, argv);
+}
+
+static int bi_bg(int argc, char *argv[])
+{
+    return job_bg_resume(argc, argv);
+}
+
 static const struct {
     const char *name;
     int (*fn)(int argc, char *argv[]);
 } table[] = {
     { "exit", bi_exit }, { "quit", bi_exit },
     { "cd",   bi_cd   }, { "jobs", bi_jobs },
+    { "fg",   bi_fg   }, { "bg",   bi_bg   },
 };
 
 int builtin_is(const char *name)

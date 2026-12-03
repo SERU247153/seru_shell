@@ -25,6 +25,7 @@ static void set_signals(void)
     sigemptyset(&sa.sa_mask);
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGQUIT, &sa, NULL);
+    signal(SIGTSTP, SIG_IGN);
 }
 
 #define OPS " \t&<>|"
@@ -241,5 +242,6 @@ int main(void)
         }
         st = cmd.bg ? job_bg(&cmd) : exec_fg(&cmd);
     }
+    job_cleanup();
     return (st >> 8) & 0xff;
 }
