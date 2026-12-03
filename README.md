@@ -47,11 +47,11 @@ seru> bg
 
 | 이슈 | 내용 | 실패 테스트 → CI | 수정 → CI | PR |
 |---|---|---|---|---|
-| #1 | 프롬프트·에러 접두사를 `seru`로 | `81a9b69` [❌](../../actions/runs/47147858158) | `2ca86da` [✅](../../actions/runs/47148020929) | #7 |
-| #2 | 따옴표 미지원 (bug) | `794e421` [❌](../../actions/runs/47148381853) | `743bb72` [✅](../../actions/runs/47148648789) | #8 |
-| #3 | 리다이렉션 `<` `>` `>>` | `adeded8` [❌](../../actions/runs/47148963945) | `658cbd3` [✅](../../actions/runs/47149313328) | #9 |
-| #4 | 파이프 `\|` | `9ef9aab` [❌](../../actions/runs/47149702282) | `62081d8` [✅](../../actions/runs/47150259791) | #10 |
-| #5 | Ctrl-Z 시 셸 전체 정지 (bug) | `2d9598b` [❌](../../actions/runs/47150768043) | `9524976` [✅](../../actions/runs/47151395035) | #11 |
+| #1 | 프롬프트·에러 접두사를 `seru`로 | `81a9b69` [❌](https://github.com/SERU247153/seru_shell/actions/runs/47147858158) | `2ca86da` [✅](https://github.com/SERU247153/seru_shell/actions/runs/47148020929) | #7 |
+| #2 | 따옴표 미지원 (bug) | `794e421` [❌](https://github.com/SERU247153/seru_shell/actions/runs/47148381853) | `743bb72` [✅](https://github.com/SERU247153/seru_shell/actions/runs/47148648789) | #8 |
+| #3 | 리다이렉션 `<` `>` `>>` | `adeded8` [❌](https://github.com/SERU247153/seru_shell/actions/runs/47148963945) | `658cbd3` [✅](https://github.com/SERU247153/seru_shell/actions/runs/47149313328) | #9 |
+| #4 | 파이프 `\|` | `9ef9aab` [❌](https://github.com/SERU247153/seru_shell/actions/runs/47149702282) | `62081d8` [✅](https://github.com/SERU247153/seru_shell/actions/runs/47150259791) | #10 |
+| #5 | Ctrl-Z 시 셸 전체 정지 (bug) | `2d9598b` [❌](https://github.com/SERU247153/seru_shell/actions/runs/47150768043) | `9524976` [✅](https://github.com/SERU247153/seru_shell/actions/runs/47151395035) | #11 |
 | #6 | `access(F_OK)`는 실행 불가 파일도 찾음 | — | 설계상 유지 (슬라이드 3·4 조건) | — |
 
 테스트: 22종 → 52종.
