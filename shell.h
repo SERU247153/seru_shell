@@ -35,8 +35,8 @@ void path_init(void);
 int  load_path(char *pathPtr[]);
 int  find_command(char *pathPtr[], char *name, char *path_com);
 
-int  tokenize(char *line, char *words[], int is_op[]);
-int  make_commands(char *words[], int is_op[], int n, Command cmds[], int *bg);
+int  tokenize(char *line, char *com[], int is_op[]);
+int  make_commands(char *com[], int is_op[], int n, Command cmds[], int *bg);
 
 int  run_commands(Command cmds[], int ncmd, int bg);
 

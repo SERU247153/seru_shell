@@ -53,7 +53,7 @@ static int run_builtin(Command *c, int *quit)
 int main(void)
 {
     char    line[MAX_LINE];
-    char   *words[MAX_COM];
+    char   *com[MAX_COM];
     int     is_op[MAX_COM];
     char   *pathPtr[MAX_PATH];
     Command cmds[MAX_CMD];
@@ -89,12 +89,12 @@ int main(void)
             continue;
         }
 
-        n = tokenize(line, words, is_op);
+        n = tokenize(line, com, is_op);
         if (n < 0) {
             status = 2;
             continue;
         }
-        ncmd = make_commands(words, is_op, n, cmds, &bg);
+        ncmd = make_commands(com, is_op, n, cmds, &bg);
         if (ncmd < 0) {
             status = 2;
             continue;

@@ -2,7 +2,7 @@
 
 static char wbuf[MAX_LINE * 2];
 
-int tokenize(char *line, char *words[], int is_op[])
+int tokenize(char *line, char *com[], int is_op[])
 {
     char *p = line;
     char *w = wbuf;
@@ -18,7 +18,7 @@ int tokenize(char *line, char *words[], int is_op[])
             fprintf(stderr, "seru_shell: too many arguments\n");
             return -1;
         }
-        words[n] = w;
+        com[n] = w;
 
         if (*p == '|' || *p == '<' || *p == '&' || *p == '>') {
             *w++ = *p++;
@@ -52,7 +52,7 @@ int tokenize(char *line, char *words[], int is_op[])
         *w++ = '\0';
         is_op[n++] = 0;
     }
-    words[n] = NULL;
+    com[n] = NULL;
     return n;
 }
 
@@ -62,13 +62,13 @@ static int syntax_error(const char *near)
     return -1;
 }
 
-int make_commands(char *words[], int is_op[], int n, Command cmds[], int *bg)
+int make_commands(char *com[], int is_op[], int n, Command cmds[], int *bg)
 {
     Command *c;
     int      i, k = 0;
 
     *bg = 0;
-    if (n > 0 && is_op[n - 1] && strcmp(words[n - 1], "&") == 0) {
+    if (n > 0 && is_op[n - 1] && strcmp(com[n - 1], "&") == 0) {
         *bg = 1;
         n--;
     }
@@ -79,10 +79,10 @@ int make_commands(char *words[], int is_op[], int n, Command cmds[], int *bg)
     memset(c, 0, sizeof(Command));
     for (i = 0; i < n; i++) {
         if (!is_op[i]) {
-            c->argv[c->argc++] = words[i];
+            c->argv[c->argc++] = com[i];
             continue;
         }
-        if (strcmp(words[i], "|") == 0) {
+        if (strcmp(com[i], "|") == 0) {
             if (c->argc == 0)
                 return syntax_error("|");
             k++;
@@ -94,16 +94,16 @@ int make_commands(char *words[], int is_op[], int n, Command cmds[], int *bg)
             memset(c, 0, sizeof(Command));
             continue;
         }
-        if (strcmp(words[i], "&") == 0)
+        if (strcmp(com[i], "&") == 0)
             return syntax_error("&");
 
         if (i + 1 >= n || is_op[i + 1])
-            return syntax_error(words[i]);
-        if (strcmp(words[i], "<") == 0) {
-            c->in_file = words[++i];
+            return syntax_error(com[i]);
+        if (strcmp(com[i], "<") == 0) {
+            c->in_file = com[++i];
         } else {
-            c->append = (strcmp(words[i], ">>") == 0);
-            c->out_file = words[++i];
+            c->append = (strcmp(com[i], ">>") == 0);
+            c->out_file = com[++i];
         }
     }
     if (c->argc == 0)
