@@ -324,6 +324,43 @@ int main(int argc, char *argv[])
     check("열기 실패 → 해당 명령만 실패, 셸 생존", strstr(out, "seru_shell: /nonexist/x: No such file or directory") && strstr(out, "after"));
     free(out);
 
+
+    printf("[#4] 파이프 |\n");
+    out = run(d2, "echo \"b a c\" | tr ' ' '\\n' | sort\n", &st);
+    check("3단 파이프: echo | tr | sort → a b c", strstr(out, "> a\nb\nc\n") != NULL);
+    free(out);
+    out = run(d2, "sort < r2.txt | tr a-z A-Z > r4.txt\ncat r4.txt\n", &st);
+    check("리다이렉션과 혼용: sort < f | tr > g (#3 연계)", strstr(out, "> A\nB\n") != NULL);
+    free(out);
+    t = now();
+    out = run(d2, "yes | head -1\n", &st);
+    t = now() - t;
+    check("yes | head -1 → 멈추지 않음 (쓰지 않는 끝을 모두 close, SIGPIPE)", strstr(out, "> y\n") && t < 2.0);
+    free(out);
+    out = run(d2, "ls /proc/self/fd | cat\n", &st);
+    check("파이프 단계에 새는 fd 없음 (0 1 2 3)", strstr(out, "> 0\n1\n2\n3\nseru> ") != NULL);
+    free(out);
+    out = run(d2, "false | true\n", &st);
+    check("종료 코드는 마지막 단계 (false | true → 0)", WIFEXITED(st) && WEXITSTATUS(st) == 0);
+    free(out);
+    out = run(d2, "true | false\n", &st);
+    check("종료 코드는 마지막 단계 (true | false → 1)", WIFEXITED(st) && WEXITSTATUS(st) == 1);
+    free(out);
+    out = run(d2, "nosuch | cat\necho alive\n", &st);
+    check("없는 명령이 섞여도 셸 생존, Command not found", strstr(out, "Command not found") && strstr(out, "alive"));
+    free(out);
+    out = run(d2, "| ls\nls |\necho \"a | b\"\n", &st);
+    check("빈 단계 → syntax error, 따옴표 안의 | 는 글자", count(out, "syntax error") == 2 && strstr(out, "> a | b\n"));
+    free(out);
+    p = spawn(d2);
+    say(&p, "sleep 0.3 | cat &\njobs\n");
+    msleep(900);
+    check("백그라운드 파이프라인 → 좀비 0개", zombies_of(p.pid) == 0);
+    say(&p, "jobs\n");
+    out = finish(&p, &st);
+    check("백그라운드 파이프라인은 작업 1개로 관리, Done 1회", !strstr(out, "[2]") && count(out, "Done") == 1);
+    free(out);
+
     printf("\n%d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;
 }

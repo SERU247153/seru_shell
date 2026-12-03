@@ -1,6 +1,7 @@
 #include "shell.h"
 #include "exec.h"
 #include "io.h"
+#include "pipe.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -38,7 +39,14 @@ void exec_child(char *argv[], const char *path, const Redir *rd)
     _exit(e == ENOENT ? 127 : 126);
 }
 
-int exec_fg(char *argv[], const char *path, const Redir *rd)
+void run_child(const Cmd *c)
+{
+    if (c->n == 1)
+        exec_child(c->st[0].argv, c->path, &c->st[0].rd);
+    pipe_runner(c);
+}
+
+int exec_fg(const Cmd *c)
 {
     pid_t pid;
     int   st = 0;
@@ -49,7 +57,7 @@ int exec_fg(char *argv[], const char *path, const Redir *rd)
         return ST_EXIT(1);
     }
     if (pid == 0)
-        exec_child(argv, path, rd);
+        run_child(c);
 
     while (waitpid(pid, &st, 0) < 0) {
         if (errno != EINTR) {

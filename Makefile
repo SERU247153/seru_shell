@@ -2,9 +2,9 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -O2 -Wall -Wextra -Wpedantic -Werror
 LDLIBS   = -pthread
 
-SRCS = seru_shell.c io.c path.c exec.c job.c builtin.c
+SRCS = seru_shell.c io.c path.c exec.c pipe.c job.c builtin.c
 OBJS = $(SRCS:.c=.o)
-HDRS = shell.h io.h path.h exec.h job.h builtin.h
+HDRS = shell.h io.h path.h exec.h pipe.h job.h builtin.h
 
 .PHONY: all debug test evidence clean
 
