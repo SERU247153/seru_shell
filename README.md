@@ -7,7 +7,7 @@
 
 ```bash
 make            # gcc -std=c99 -O2 -Wall -Wextra -Wpedantic -Werror
-make test       # 자동 테스트 22종
+make test       # 자동 테스트
 ./seru_shell
 make evidence   # 실행 환경·해시·strace 기록을 evidence/에 생성
 ```

@@ -57,7 +57,7 @@ static int take_slot(void)
 {
     if (sem_trywait(&slots) == 0)
         return 0;
-    say(2, "myshell: all job slots busy, waiting (Ctrl-C to cancel)\n");
+    say(2, "seru_shell: all job slots busy, waiting (Ctrl-C to cancel)\n");
     g_intr = 0;
     while (sem_wait(&slots) < 0) {
         if (errno != EINTR || g_intr)
@@ -107,7 +107,7 @@ int job_bg(char *argv[], const char *path)
         strncpy(name_of[i], argv[0], sizeof name_of[i] - 1);
         say(1, "[%d] %d\n", i + 1, (int)pid);
     } else {
-        say(2, "myshell: fork: %s\n", strerror(errno));
+        say(2, "seru_shell: fork: %s\n", strerror(errno));
         sem_post(&slots);
     }
     sigprocmask(SIG_SETMASK, &old, NULL);

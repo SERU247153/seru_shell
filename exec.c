@@ -23,7 +23,7 @@ int exec_fg(char *argv[], const char *path)
 
     pid = fork();
     if (pid < 0) {
-        say(2, "myshell: fork: %s\n", strerror(errno));
+        say(2, "seru_shell: fork: %s\n", strerror(errno));
         return ST_EXIT(1);
     }
     if (pid == 0)
@@ -31,7 +31,7 @@ int exec_fg(char *argv[], const char *path)
 
     while (waitpid(pid, &st, 0) < 0) {
         if (errno != EINTR) {
-            say(2, "myshell: waitpid: %s\n", strerror(errno));
+            say(2, "seru_shell: waitpid: %s\n", strerror(errno));
             return ST_EXIT(1);
         }
     }
