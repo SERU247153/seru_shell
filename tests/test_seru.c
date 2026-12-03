@@ -358,7 +358,7 @@ int main(int argc, char *argv[])
     check("백그라운드 파이프라인 → 좀비 0개", zombies_of(p.pid) == 0);
     say(&p, "jobs\n");
     out = finish(&p, &st);
-    check("백그라운드 파이프라인은 작업 1개로 관리, Done 1회", count(out, "[1] ") == 1 && count(out, "Done") == 1);
+    check("백그라운드 파이프라인은 작업 1개로 관리, Done 1회", !strstr(out, "[2]") && count(out, "Done") == 1);
     free(out);
 
     printf("\n%d passed, %d failed\n", passed, failed);

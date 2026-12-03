@@ -66,8 +66,7 @@ static int take_slot(void)
     return 0;
 }
 
-static void bg_child(char *argv[], const char *path, const Redir *rd,
-                     sigset_t *old)
+static void bg_child(const Cmd *c, sigset_t *old)
 {
     int fd;
 
@@ -79,10 +78,10 @@ static void bg_child(char *argv[], const char *path, const Redir *rd,
         dup2(fd, 0);
         close(fd);
     }
-    exec_child(argv, path, rd);
+    run_child(c);
 }
 
-int job_bg(char *argv[], const char *path, const Redir *rd)
+int job_bg(const Cmd *c)
 {
     sigset_t blk, old;
     pid_t    pid;
@@ -102,10 +101,10 @@ int job_bg(char *argv[], const char *path, const Redir *rd)
 
     pid = fork();
     if (pid == 0)
-        bg_child(argv, path, rd, &old);
+        bg_child(c, &old);
     if (pid > 0) {
         pid_of[i] = pid;
-        strncpy(name_of[i], argv[0], sizeof name_of[i] - 1);
+        strncpy(name_of[i], c->st[0].argv[0], sizeof name_of[i] - 1);
         say(1, "[%d] %d\n", i + 1, (int)pid);
     } else {
         say(2, "seru_shell: fork: %s\n", strerror(errno));

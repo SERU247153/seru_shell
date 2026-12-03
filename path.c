@@ -110,7 +110,7 @@ void path_init(void)
     load();
 }
 
-static void refresh(void)
+void path_refresh(void)
 {
     struct stat st;
 
@@ -131,7 +131,7 @@ const char *path_find(char *com[])
 
     if (strchr(com[0], '/') != NULL)
         return com[0];
-    refresh();
+    path_refresh();
 
     found = 0;
     for (i = 0; i < MAX_PATH && pathPtr[i] != NULL; i++) {

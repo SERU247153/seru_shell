@@ -27,18 +27,22 @@ static void set_signals(void)
     sigaction(SIGQUIT, &sa, NULL);
 }
 
-#define OPS " \t&<>"
+#define OPS " \t&<>|"
 
 static char OP_BG[] = "&", OP_IN[] = "<", OP_OUT[] = ">", OP_APP[] = ">>";
+static char OP_PIPE[] = "|";
 
 static int is_op(const char *t)
 {
-    return t == OP_BG || t == OP_IN || t == OP_OUT || t == OP_APP;
+    return t == OP_BG || t == OP_IN || t == OP_OUT || t == OP_APP
+        || t == OP_PIPE;
 }
 
 static char *take_op(char **rp, char c)
 {
     (*rp)++;
+    if (c == '|')
+        return OP_PIPE;
     if (c == '<')
         return OP_IN;
     if (c == '>' && **rp == '>') {
@@ -133,22 +137,43 @@ static int take_redir(char *com[], int n, Redir *rd)
     return k;
 }
 
-static int split(char *line, char *com[], int *bg, Redir *rd)
+static int split(char *line, char *com[], Cmd *c)
 {
-    int n, i;
+    int n, i, k, start = 0;
 
-    *bg = 0;
+    c->bg = 0;
+    c->n = 0;
+    c->path = NULL;
     n = tokenize(line, com);
-    if (n < 0)
-        return -1;
-    if (n > 0 && com[n - 1] == OP_BG) {
-        *bg = 1;
+    if (n <= 0)
+        return n;
+    if (com[n - 1] == OP_BG) {
+        c->bg = 1;
         com[--n] = NULL;
     }
-    for (i = 0; i < n; i++)
-        if (com[i] == OP_BG)
+    if (n == 0)
+        return 0;
+    for (i = 0; i <= n; i++) {
+        if (i < n && com[i] == OP_BG)
             return syntax(" near '&'");
-    return take_redir(com, n, rd);
+        if (i < n && com[i] != OP_PIPE)
+            continue;
+        if (i == start)
+            return syntax(" near '|'");
+        if (c->n == MAX_STAGE) {
+            say(2, "seru_shell: too many pipeline stages\n");
+            return -1;
+        }
+        com[i] = NULL;
+        k = take_redir(&com[start], i - start, &c->st[c->n].rd);
+        if (k < 0)
+            return -1;
+        c->st[c->n].argv = &com[start];
+        c->st[c->n].argc = k;
+        c->n++;
+        start = i + 1;
+    }
+    return c->n;
 }
 
 static void prompt(void)
@@ -160,9 +185,9 @@ int main(void)
 {
     char        line[MAX_LINE];
     char       *com[MAX_COM];
-    const char *path;
-    Redir       rd;
-    int         n, bg, r, st = 0;
+    char      **argv;
+    Cmd         cmd;
+    int         n, r, st = 0;
 
     path_init();
     job_init();
@@ -186,30 +211,35 @@ int main(void)
             continue;
         }
 
-        n = split(line, com, &bg, &rd);
+        n = split(line, com, &cmd);
         if (n < 0) {
             st = ST_EXIT(2);
             continue;
         }
         if (n == 0)
             continue;
-        if (builtin_is(com[0])) {
-            if (rd.in != NULL || rd.out != NULL) {
-                say(2, "seru_shell: %s: redirection not supported for builtins\n", com[0]);
+
+        argv = cmd.st[0].argv;
+        if (cmd.n == 1 && builtin_is(argv[0])) {
+            if (cmd.st[0].rd.in != NULL || cmd.st[0].rd.out != NULL) {
+                say(2, "seru_shell: %s: redirection not supported for builtins\n", argv[0]);
                 st = ST_EXIT(1);
             } else {
-                builtin_run(n, com, &st);
+                builtin_run(cmd.st[0].argc, argv, &st);
             }
             continue;
         }
-
-        path = path_find(com);
-        if (path == NULL) {
-            say(1, "Command not found\n");
-            st = ST_EXIT(127);
-            continue;
+        if (cmd.n == 1) {
+            cmd.path = path_find(argv);
+            if (cmd.path == NULL) {
+                say(1, "Command not found\n");
+                st = ST_EXIT(127);
+                continue;
+            }
+        } else {
+            path_refresh();
         }
-        st = bg ? job_bg(com, path, &rd) : exec_fg(com, path, &rd);
+        st = cmd.bg ? job_bg(&cmd) : exec_fg(&cmd);
     }
     return (st >> 8) & 0xff;
 }
