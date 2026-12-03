@@ -192,7 +192,7 @@ int main(int argc, char *argv[])
     check("실행 권한 없는 파일: F_OK 로 찾음 → execv 거부, 종료 코드 126", strstr(out, "Permission denied") && WEXITSTATUS(st) == 126 && !strstr(out, "SHOULD-NOT-RUN"));
     free(out);
     out = run(d2, "nosuch\n", &st);
-    check("없는 명령 → \"Command not found\" (슬라이드 4), 종료 코드 127", strstr(out, "myshell> Command not found\n") && WEXITSTATUS(st) == 127);
+    check("없는 명령 → \"Command not found\" (슬라이드 4), 종료 코드 127", strstr(out, "seru> Command not found\n") && WEXITSTATUS(st) == 127);
     free(out);
     out = run(d3, "echo ok\n", &st);
     check(".myshell 없음 → 경고 후 기본 경로", strstr(out, "no PATH") && strstr(out, "ok"));
@@ -203,7 +203,7 @@ int main(int argc, char *argv[])
     check("명령과 옵션 분리", strstr(out, "a b c\n") != NULL);
     free(out);
     out = run(d2, "false\n", &st);
-    check("프롬프트는 항상 \"myshell> \" (슬라이드 4), 상태는 st 에 보관", count(out, "myshell> ") == 2 && !strstr(out, "[0x") && WEXITSTATUS(st) == 1);
+    check("프롬프트는 항상 \"seru> \" (#1), 상태는 st 에 보관", count(out, "seru> ") == 2 && !strstr(out, "myshell") && !strstr(out, "[0x") && WEXITSTATUS(st) == 1);
     free(out);
     out = run(d2, "exit 7\necho never\n", &st);
     check("exit 7 → 셸 종료 코드 7", WIFEXITED(st) && WEXITSTATUS(st) == 7 && !strstr(out, "never"));
@@ -219,6 +219,7 @@ int main(int argc, char *argv[])
     f[301] = '\0';
     out = run(d2, f, &st);
     check("256자 초과 입력은 실행하지 않음", strstr(out, "line too long") != NULL);
+    check("에러 접두사는 실행 파일 이름 \"seru_shell: \" (#1)", strstr(out, "seru_shell: line too long\n") != NULL);
     free(out);
 
     printf("[센터] 세마포어 슬롯 (JOB_SLOTS=%d)\n", JOB_SLOTS);
@@ -278,7 +279,7 @@ int main(int argc, char *argv[])
     check("실행 중 수정 → 다음 명령부터 새 PATH", count(out, "FAKE-DATE") == 2);
     check("변경 감지 메시지는 1회만 (서명이 같으면 다시 읽지 않음)", count(out, "PATH reloaded") == 1);
     check("cd / 후에도 실행 디렉토리의 .myshell 사용", count(out, "FAKE-DATE") == 2);
-    check("child 에 새는 fd 없음 (0 1 2 + ls 자신의 3)", strstr(out, "0\n1\n2\n3\nmyshell") != NULL);
+    check("child 에 새는 fd 없음 (0 1 2 + ls 자신의 3)", strstr(out, "0\n1\n2\n3\nseru> ") != NULL);
     free(out);
 
     printf("\n%d passed, %d failed\n", passed, failed);
