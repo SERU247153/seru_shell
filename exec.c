@@ -2,8 +2,10 @@
 #include "exec.h"
 #include "io.h"
 #include "pipe.h"
+#include "job.h"
 
 #include <errno.h>
+#include <signal.h>
 #include <fcntl.h>
 #include <string.h>
 #include <unistd.h>
@@ -46,28 +48,42 @@ void run_child(const Cmd *c)
     pipe_runner(c);
 }
 
-int exec_fg(const Cmd *c)
+int wait_fg(pid_t pid, const char *name)
 {
-    pid_t pid;
-    int   st = 0;
+    int st = 0;
 
-    pid = fork();
-    if (pid < 0) {
-        say(2, "seru_shell: fork: %s\n", strerror(errno));
-        return ST_EXIT(1);
-    }
-    if (pid == 0)
-        run_child(c);
-
-    while (waitpid(pid, &st, 0) < 0) {
-        if (errno != EINTR) {
+    for (;;) {
+        if (waitpid(pid, &st, WUNTRACED) < 0) {
+            if (errno == EINTR)
+                continue;
             say(2, "seru_shell: waitpid: %s\n", strerror(errno));
             return ST_EXIT(1);
         }
+        if (!WIFSTOPPED(st))
+            break;
+        if (job_stop(pid, name) == 0)
+            return ST_EXIT(128 + WSTOPSIG(st));
+        kill(pid, SIGCONT);
     }
     if (WIFSIGNALED(st) && WTERMSIG(st) != SIGINT)
         say(2, "%s\n", strsignal(WTERMSIG(st)));
     else if (WIFSIGNALED(st))
         say(1, "\n");
     return st;
+}
+
+int exec_fg(const Cmd *c)
+{
+    pid_t pid;
+
+    pid = fork();
+    if (pid < 0) {
+        say(2, "seru_shell: fork: %s\n", strerror(errno));
+        return ST_EXIT(1);
+    }
+    if (pid == 0) {
+        signal(SIGTSTP, SIG_DFL);
+        run_child(c);
+    }
+    return wait_fg(pid, c->st[0].argv[0]);
 }

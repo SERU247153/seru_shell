@@ -138,6 +138,57 @@ static int zombies_of(pid_t parent)
     return n;
 }
 
+static int stat_of(pid_t pid, char *state, int *pgrp)
+{
+    char    path[64], buf[512], *rp;
+    int     fd, ppid;
+    ssize_t r;
+
+    snprintf(path, sizeof path, "/proc/%d/stat", (int)pid);
+    if ((fd = open(path, O_RDONLY)) < 0)
+        return -1;
+    r = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    if (r <= 0)
+        return -1;
+    buf[r] = '\0';
+    if ((rp = strrchr(buf, ')')) == NULL
+        || sscanf(rp + 1, " %c %d %d", state, &ppid, pgrp) != 3)
+        return -1;
+    return 0;
+}
+
+static int live_in_group(pid_t pgid)
+{
+    DIR           *d = opendir("/proc");
+    struct dirent *e;
+    char           state;
+    int            n = 0, pgrp;
+
+    while (d && (e = readdir(d)) != NULL) {
+        if (!isdigit((unsigned char)e->d_name[0]))
+            continue;
+        if (stat_of(atoi(e->d_name), &state, &pgrp) == 0 && pgrp == pgid && state != 'Z')
+            n++;
+    }
+    if (d)
+        closedir(d);
+    return n;
+}
+
+static int ctrl_z_stops_shell(Proc *p)
+{
+    char state = '?';
+    int  pgrp;
+
+    kill(-p->pid, SIGTSTP);
+    msleep(300);
+    if (stat_of(p->pid, &state, &pgrp) != 0 || state != 'T')
+        return 0;
+    kill(-p->pid, SIGKILL);
+    return 1;
+}
+
 static void write_file(const char *path, const char *text, mode_t mode)
 {
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, mode);
@@ -359,6 +410,46 @@ int main(int argc, char *argv[])
     say(&p, "jobs\n");
     out = finish(&p, &st);
     check("백그라운드 파이프라인은 작업 1개로 관리, Done 1회", !strstr(out, "[2]") && count(out, "Done") == 1);
+    free(out);
+
+
+    printf("[#5] Ctrl-Z (SIGTSTP) · fg · bg\n");
+    p = spawn(d2);
+    say(&p, "sleep 1 &\nsleep 2\n");
+    msleep(400);
+    i = ctrl_z_stops_shell(&p);
+    check("Ctrl-Z → 셸 자신은 정지하지 않음", !i);
+    t = now();
+    if (!i)
+        say(&p, "jobs\nfg\necho resumed\n");
+    out = finish(&p, &st);
+    t = now() - t;
+    check("포그라운드 작업만 정지 → \"[n]  Stopped\" 보고", !i && strstr(out, "Stopped\tsleep"));
+    check("백그라운드 작업(&)은 Ctrl-Z 영향 없음 (Running)", !i && strstr(out, "Running\tsleep"));
+    check("fg → 정지 작업을 이어서 끝까지 실행한 뒤 다음 명령", !i && strstr(out, "resumed") && t >= 1.0);
+    free(out);
+
+    p = spawn(d2);
+    say(&p, "sleep 1 | cat\n");
+    msleep(300);
+    i = ctrl_z_stops_shell(&p);
+    if (!i) {
+        say(&p, "bg\n");
+        msleep(1300);
+        check("파이프라인 + bg → 좀비 0개", zombies_of(p.pid) == 0);
+        say(&p, "jobs\n");
+    }
+    out = finish(&p, &st);
+    check("파이프라인도 한 작업으로 정지, bg 로 재개 → Done", !i && strstr(out, "Stopped\tsleep") && count(out, "Done") == 1);
+    free(out);
+
+    p = spawn(d2);
+    say(&p, "sleep 30\n");
+    msleep(300);
+    i = ctrl_z_stops_shell(&p);
+    out = finish(&p, &st);
+    msleep(300);
+    check("셸 종료 시 정지 작업 정리 (고아 0개)", !i && live_in_group(p.pid) == 0);
     free(out);
 
     printf("\n%d passed, %d failed\n", passed, failed);

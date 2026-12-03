@@ -9,10 +9,24 @@
 #include <string.h>
 #include <unistd.h>
 
+static pid_t                 kids[MAX_STAGE];
+static volatile sig_atomic_t nkids;
+
+static void on_cont(int sig)
+{
+    int e = errno, i;
+
+    (void)sig;
+    for (i = 0; i < nkids; i++)
+        kill(kids[i], SIGCONT);
+    errno = e;
+}
+
 static void stage(const Stage *s, int in, int out[2])
 {
     const char *path;
 
+    signal(SIGCONT, SIG_DFL);
     if (in >= 0) {
         dup2(in, 0);
         close(in);
@@ -35,7 +49,13 @@ void pipe_runner(const Cmd *c)
     pid_t pid[MAX_STAGE];
     int   fd[2], in = -1, i, k, last = c->n - 1, st = ST_EXIT(1), s;
 
+    struct sigaction sa;
+
     signal(SIGCHLD, SIG_DFL);
+    memset(&sa, 0, sizeof sa);
+    sa.sa_handler = on_cont;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGCONT, &sa, NULL);
     for (i = 0; i < c->n; i++) {
         if (i < last && pipe(fd) < 0) {
             say(2, "seru_shell: pipe: %s\n", strerror(errno));
@@ -55,6 +75,8 @@ void pipe_runner(const Cmd *c)
             say(2, "seru_shell: fork: %s\n", strerror(errno));
             break;
         }
+        kids[i] = pid[i];
+        nkids = i + 1;
     }
     if (in >= 0)
         close(in);
