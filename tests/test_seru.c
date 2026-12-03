@@ -300,6 +300,30 @@ int main(int argc, char *argv[])
     check("닫히지 않은 따옴표 → syntax error, 실행 안 함", strstr(out, "unterminated quote") && !strstr(out, "oops") && WEXITSTATUS(st) == 3);
     free(out);
 
+
+    printf("[#3] 리다이렉션 < > >>\n");
+    out = run(d2, "echo hi > r1.txt\ncat r1.txt\n", &st);
+    check("echo hi > r1.txt → 파일에 기록, 화면에는 안 나옴", count(out, "hi\n") == 1 && strstr(out, "> hi\n"));
+    free(out);
+    out = run(d2, "echo a > r2.txt\necho b >> r2.txt\ncat r2.txt\n", &st);
+    check(">> 는 이어 쓰기 (a, b 순서)", strstr(out, "a\nb\n") != NULL);
+    free(out);
+    out = run(d2, "tr a-z A-Z < r1.txt\n", &st);
+    check("< 로 표준 입력 연결 (hi → HI)", strstr(out, "HI\n") != NULL);
+    free(out);
+    out = run(d2, "echo x>r3.txt\ncat r3.txt\n", &st);
+    check("공백 없는 x>r3.txt 도 연산자로 인식", strstr(out, "> x\n") != NULL);
+    free(out);
+    out = run(d2, "echo \"a > b\"\n", &st);
+    check("따옴표 안의 > 는 글자 (#2 연계)", strstr(out, "> a > b\n") != NULL);
+    free(out);
+    out = run(d2, "echo >\nexit 4\n", &st);
+    check("대상 파일 없는 > → syntax error", strstr(out, "syntax error") && WEXITSTATUS(st) == 4);
+    free(out);
+    out = run(d2, "cat < /nonexist/x\necho after\n", &st);
+    check("열기 실패 → 해당 명령만 실패, 셸 생존", strstr(out, "seru_shell: /nonexist/x: No such file or directory") && strstr(out, "after"));
+    free(out);
+
     printf("\n%d passed, %d failed\n", passed, failed);
     return failed ? 1 : 0;
 }
