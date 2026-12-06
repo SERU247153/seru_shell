@@ -3,10 +3,15 @@ CFLAGS	= -std=c99 -D_XOPEN_SOURCE=700 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O
 SRCS	= seru_shell.c path.c
 TARGET	= seru_shell
 
+all: $(TARGET) myshell
+
 $(TARGET): $(SRCS) shell.h
 	$(CC) $(CFLAGS) -o $@ $(SRCS)
 
-clean:
-	rm -f $(TARGET)
+myshell: $(TARGET)
+	ln -sf $(TARGET) $@
 
-.PHONY: clean
+clean:
+	rm -f $(TARGET) myshell
+
+.PHONY: all clean
