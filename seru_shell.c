@@ -2,7 +2,6 @@
 #include <string.h>
 #include <signal.h>
 #include <unistd.h>
-#include <sys/wait.h>
 #include "shell.h"
 
 extern char **environ;
@@ -14,6 +13,31 @@ static void on_sigint(int signo)
 	(void)signo;
 	if (write(1, "\n" PROMPT, sizeof(PROMPT)) < 0)
 		return;
+}
+
+static char *op_token(char c)
+{
+	if (c == '|')
+		return OP_PIPE;
+	if (c == '<')
+		return OP_IN;
+	if (c == '>')
+		return OP_OUT;
+	return NULL;
+}
+
+static char *close_quote(char *p)
+{
+	char quote = *p++;
+
+	while (*p != '\0' && *p != quote)
+		p++;
+	if (*p == '\0') {
+		fprintf(stderr, "seru_shell: unmatched quote\n");
+		return NULL;
+	}
+	*p = '\0';
+	return p + 1;
 }
 
 static int split_line(char *line, char *com[])
@@ -30,8 +54,20 @@ static int split_line(char *line, char *com[])
 			fprintf(stderr, "seru_shell: too many arguments\n");
 			return 0;
 		}
+		if (op_token(*p) != NULL) {
+			com[n++] = op_token(*p);
+			*p++ = '\0';
+			continue;
+		}
+		if (*p == '"' || *p == '\'') {
+			com[n++] = p + 1;
+			p = close_quote(p);
+			if (p == NULL)
+				return 0;
+			continue;
+		}
 		com[n++] = p;
-		while (*p != '\0' && *p != ' ' && *p != '\t' && *p != '\n')
+		while (*p != '\0' && *p != ' ' && *p != '\t' && *p != '\n' && op_token(*p) == NULL)
 			p++;
 	}
 	com[n] = NULL;
@@ -51,9 +87,9 @@ static char *home_dir(void)
 int main(void)
 {
 	char line[MAX_LINE], cwd[MAX_LINE], *pathPtr[MAX_PATH], *com[MAX_COM];
-	char conf[PATH_LEN], path_com[PATH_LEN];
-	pid_t pid;
-	int status;
+	char conf[PATH_LEN];
+	Command cmds[MAX_CMD];
+	int ncmd;
 
 	if (getcwd(cwd, sizeof(cwd)) == NULL) {
 		perror("seru_shell: getcwd");
@@ -91,25 +127,9 @@ int main(void)
 		}
 
 		read_path(conf, pathPtr);
-		if (!find_command(pathPtr, com, path_com)) {
-			printf("command not found\n");
-			continue;
-		}
-		pid = fork();
-		if (pid < 0) {
-			perror("fork");
-			continue;
-		}
-		if (pid == 0) {
-			signal(SIGINT, SIG_DFL);
-			signal(SIGQUIT, SIG_DFL);
-			execv(path_com, com);
-			perror(path_com);
-			_exit(127);
-		}
-		wait(&status);
-		if (WIFSIGNALED(status))
-			printf("\n");
+		ncmd = split_pipe(com, cmds);
+		if (ncmd > 0)
+			run_pipeline(cmds, ncmd, pathPtr);
 	}
 	return 0;
 }
