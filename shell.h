@@ -15,11 +15,21 @@ typedef struct {
 	char *out;
 } Command;
 
+typedef struct {
+	int shmid;
+	int semid;
+	int *failed;
+} Ipc;
+
 int read_path(char *conf, char *pathPtr[]);
 int find_command(char *pathPtr[], char *com[], char *path_com);
 
 extern char OP_PIPE[], OP_IN[], OP_OUT[];
 int split_pipe(char *com[], Command cmds[]);
-void run_pipeline(Command cmds[], int ncmd, char *pathPtr[]);
+void run_pipeline(Command cmds[], int ncmd, char *pathPtr[], Ipc *ipc);
+
+int ipc_init(Ipc *ipc);
+void ipc_cleanup(Ipc *ipc);
+void ipc_fail(Ipc *ipc);
 
 #endif

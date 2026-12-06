@@ -89,6 +89,7 @@ int main(void)
 	char line[MAX_LINE], cwd[MAX_LINE], *pathPtr[MAX_PATH], *com[MAX_COM];
 	char conf[PATH_LEN];
 	Command cmds[MAX_CMD];
+	Ipc ipc;
 	int ncmd;
 
 	if (getcwd(cwd, sizeof(cwd)) == NULL) {
@@ -96,6 +97,8 @@ int main(void)
 		return 1;
 	}
 	sprintf(conf, "%s/%s", cwd, CONF_FILE);
+	if (ipc_init(&ipc) < 0)
+		return 1;
 	signal(SIGQUIT, SIG_IGN);
 
 	while (1) {
@@ -129,7 +132,8 @@ int main(void)
 		read_path(conf, pathPtr);
 		ncmd = split_pipe(com, cmds);
 		if (ncmd > 0)
-			run_pipeline(cmds, ncmd, pathPtr);
+			run_pipeline(cmds, ncmd, pathPtr, &ipc);
 	}
+	ipc_cleanup(&ipc);
 	return 0;
 }

@@ -65,7 +65,7 @@ static void move_fd(int from, int to)
 	close(from);
 }
 
-static void run_child(Command *c, int prevfd, int pip[2])
+static void run_child(Command *c, int prevfd, int pip[2], Ipc *ipc)
 {
 	int fd;
 
@@ -95,10 +95,11 @@ static void run_child(Command *c, int prevfd, int pip[2])
 	}
 	execv(c->path, c->argv);
 	perror(c->path);
+	ipc_fail(ipc);
 	_exit(127);
 }
 
-static int fork_all(Command cmds[], int ncmd)
+static int fork_all(Command cmds[], int ncmd, Ipc *ipc)
 {
 	Command *c, *last = cmds + ncmd - 1;
 	int pip[2], prevfd = -1;
@@ -120,7 +121,7 @@ static int fork_all(Command cmds[], int ncmd)
 			break;
 		}
 		if (pid == 0)
-			run_child(c, prevfd, pip);
+			run_child(c, prevfd, pip, ipc);
 
 		if (prevfd >= 0)
 			close(prevfd);
@@ -133,7 +134,7 @@ static int fork_all(Command cmds[], int ncmd)
 	return c - cmds;
 }
 
-void run_pipeline(Command cmds[], int ncmd, char *pathPtr[])
+void run_pipeline(Command cmds[], int ncmd, char *pathPtr[], Ipc *ipc)
 {
 	Command *c;
 	int n, status, killed = 0;
@@ -144,7 +145,8 @@ void run_pipeline(Command cmds[], int ncmd, char *pathPtr[])
 			return;
 		}
 	}
-	n = fork_all(cmds, ncmd);
+	*ipc->failed = 0;
+	n = fork_all(cmds, ncmd, ipc);
 	while (n-- > 0) {
 		wait(&status);
 		if (WIFSIGNALED(status))
@@ -152,4 +154,8 @@ void run_pipeline(Command cmds[], int ncmd, char *pathPtr[])
 	}
 	if (killed)
 		printf("\n");
+
+	n = *ipc->failed;
+	if (ncmd > 1 && n > 0)
+		fprintf(stderr, "seru_shell: pipeline: %d of %d commands failed to start\n", n, ncmd);
 }
