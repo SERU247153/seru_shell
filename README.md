@@ -5,10 +5,10 @@
 ## 설치와 실행
 
 ```bash
-git clone https://github.com/SERU247153/seru_shell.git
-cd seru_shell
-make
-./myshell
+$ git clone https://github.com/SERU247153/seru_shell.git
+$ cd seru_shell
+$ make
+$ ./myshell
 ```
 
 - 확인 환경: Red Hat Enterprise Linux 9, gcc, GNU make
