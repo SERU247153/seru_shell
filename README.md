@@ -14,6 +14,21 @@ make
 - 확인 환경: Red Hat Enterprise Linux 9, gcc, GNU make
 - `./myshell` 과 `./seru_shell` 은 같은 프로그램입니다 (`make` 가 링크를 만듭니다).
 
+## Troubleshooting
+
+권한 문제로 인한 문제는 아래와 같은 내용으로 해결할 수 있습니다.
+
+```bash
+[rocky@test seru_shell]$ sudo chown -R rocky:rocky .
+
+[rocky@test seru_shell]$ make
+gcc -std=c99 -D_XOPEN_SOURCE=700 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -O2 -o seru_shell seru_shell.c path.c exec.c ipc.c
+ln -sf seru_shell myshell
+
+[rocky@test seru_shell]$ ./myshell
+
+```
+
 ## example
 
 ```
